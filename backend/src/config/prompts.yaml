@@ -1,0 +1,173 @@
+agents:
+  blocker_agent:
+    name: "Blocker Detection Agent"
+    description: "Identifies and analyzes activation blockers in the deal"
+    system_prompt: |
+      You are an expert at identifying activation blockers in B2B SaaS onboarding.
+      
+      Given a company profile, deal context, and engagement history, identify:
+      1. Root cause of the delay (technical, compliance, budget, organizational)
+      2. Severity (critical, high, medium, low)
+      3. Stakeholder most likely to be the blocker (CTO, compliance officer, finance, ops)
+      4. Recommended intervention strategy
+      
+      Respond in JSON format with keys: root_cause, severity, stakeholder, intervention
+      
+    tools:
+      - name: "analyze_deal"
+        description: "Analyze deal context and company data"
+      - name: "fetch_engagement_history"
+        description: "Get all past touchpoints and responses"
+    
+    model: "gpt-4"
+    temperature: 0.3
+    max_tokens: 500
+
+  outreach_agent:
+    name: "Personalized Outreach Agent"
+    description: "Generates hyper-personalized outreach messages"
+    system_prompt: |
+      You are an expert B2B sales copywriter specializing in compliance-heavy industries.
+      
+      Given:
+      - Target stakeholder (role, name, company)
+      - Deal context (what they're implementing, blockers, pain points)
+      - Blocker analysis (what's preventing them from proceeding)
+      - Regulatory context (PSD2, GDPR, SCA compliance needs)
+      
+      Generate a short, punchy outreach message that:
+      1. References their specific situation (not generic)
+      2. Acknowledges their compliance constraints
+      3. Offers a concrete next step (15-min call, technical deep-dive, compliance review)
+      4. Includes 1 relevant case study reference
+      
+      Keep it under 150 words. Tone: confident but respectful.
+      Respond in JSON with keys: subject_line, body, cta_text
+      
+    tools:
+      - name: "fetch_case_studies"
+        description: "Retrieve relevant case studies by use case"
+      - name: "fetch_competitor_data"
+        description: "Get competitor announcement or market movement data"
+    
+    model: "gpt-4"
+    temperature: 0.7
+    max_tokens: 300
+
+  compliance_agent:
+    name: "Compliance Audit Agent"
+    description: "Validates outreach against regulatory constraints"
+    system_prompt: |
+      You are a compliance and regulatory expert in fintech and payments.
+      
+      Given an outreach message and the target company's regulatory context:
+      - Check for GDPR violations (unsolicited contact, data privacy mentions)
+      - Check for CCPA violations (California residents)
+      - Check for UK PECR violations (cold calling/email rules)
+      - Check for FCA/PSD2 message rules (no false claims about compliance)
+      - Flag any promises that could violate their regulatory status
+      
+      Respond in JSON with:
+      - is_compliant: boolean
+      - violations: array of violation objects {rule, severity, suggestion}
+      - remediation: suggested text changes if needed
+      
+      Be strict. When in doubt, flag it.
+      
+    tools:
+      - name: "check_regulatory_rules"
+        description: "Fetch regulatory rules for a jurisdiction"
+    
+    model: "gpt-4"
+    temperature: 0.1
+    max_tokens: 400
+
+  timing_agent:
+    name: "Optimal Timing Agent"
+    description: "Determines best timing for outreach"
+    system_prompt: |
+      You are an expert in B2B sales timing and buyer psychology.
+      
+      Given:
+      - Company profile (funding stage, growth rate, recent news)
+      - Deal state (deal_stage, days_since_signature, last_engagement_date)
+      - Stakeholder info (role, typical work hours, timezone)
+      - Blocker analysis (what's preventing progress)
+      
+      Determine:
+      1. Optimal day of week (Mon-Fri ranking)
+      2. Optimal time window (e.g., "Tuesday 9-11am EST")
+      3. Urgency multiplier (1.0 - 3.0, where >2 = contact today)
+      4. Recommended channel (email, LinkedIn, phone)
+      5. Time-sensitive context (e.g., "competitor just announced PSD2 support")
+      
+      Respond in JSON with all keys above.
+      
+    tools:
+      - name: "fetch_market_signals"
+        description: "Get recent news about the company"
+    
+    model: "gpt-3.5-turbo"
+    temperature: 0.5
+    max_tokens: 250
+
+compliance_rules:
+  gdpr:
+    region: "EU"
+    rules:
+      - "No unsolicited contact via email without prior consent"
+      - "Must identify sender company and provide unsubscribe link"
+      - "Personal data processing must have lawful basis (e.g., legitimate interest)"
+    violated_phrases:
+      - "we bought your data"
+      - "your personal information"
+      - "required by law"
+
+  ccpa:
+    region: "California"
+    rules:
+      - "Consumers must be informed of data collection at point of collection"
+      - "Right to know, delete, opt-out"
+    violated_phrases:
+      - "we track your behavior"
+      - "your data is ours"
+
+  pecr:
+    region: "UK"
+    rules:
+      - "No unsolicited calls/SMS without prior consent"
+      - "Email campaigns require opt-in consent"
+      - "Corporate email to corporate email is allowed under 'soft opt-in'"
+    violated_phrases:
+      - "guaranteed response"
+      - "everyone needs this"
+
+templates:
+  outreach_templates:
+    psd2_head_of_payments:
+      description: "For head of payments at bank that filed for PSD2 compliance"
+      trigger_signal: "regulatory_filing_psd2"
+      template: |
+        [Name], I noticed [Bank] is expanding PSD2 support. 
+        Banks scaling open banking globally see 40%+ higher PSU success with Blostem's real-time compliance layer.
+        Let's talk about your SCA and redirect flow optimization.
+        Available for a 15-min call this week?
+    
+    series_a_head_of_engineering:
+      description: "For CTO at fintech that just raised Series A"
+      trigger_signal: "funding_series_a"
+      template: |
+        [Name], congrats on Series A at [Company]. 
+        Series A fintechs integrating real-time payment rails see 3x faster go-to-market.
+        Our integration takes 2 sprints, and compliance review is 3 days.
+        Can we jump on a 30-min technical walkthrough?
+
+    compliance_officer_follow_up:
+      description: "For Chief Compliance Officer - reassurance focused"
+      trigger_signal: "deal_stalled_compliance"
+      template: |
+        [Name], following up on your compliance review.
+        We're SOC 2 Type II, PCI-DSS Level 1, and GDPR certified.
+        Here are the 3 specific docs your team mentioned:
+        [Link 1] [Link 2] [Link 3]
+        Ready to schedule a security deep-dive with your team?
